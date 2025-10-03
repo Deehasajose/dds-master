@@ -23,17 +23,50 @@
   <hr>
 
   <h2>Stock Level</h2>
-  <p>Current Stock: <strong id="stock-level">2,450</strong> liters</p>
+  <p>Current Stock: <strong id="stock-level">0</strong> liters</p>
   <button class="btn" onclick="updateStock()">Update Stock</button>
 
   <script>
-    function updateStock() {
-      const newStock = prompt("Enter new stock level (liters):", "2450");
-      if(newStock && !isNaN(newStock)) {
-        document.getElementById("stock-level").textContent = parseInt(newStock).toLocaleString();
-        alert("Stock updated.");
+  async function fetchStock() {
+    try {
+      const res = await fetch('/api/stock');
+      const data = await res.json();
+      console.log({data})
+      if (res.ok) {
+        document.getElementById("stock-level").textContent = parseInt(data.total_litres).toLocaleString();
+      } else {
+        document.getElementById("stock-level").textContent = "Error";
+      }
+    } catch {
+      document.getElementById("stock-level").textContent = "Error";
+    }
+  }
+
+  async function updateStock() {
+    const current = document.getElementById("stock-level").textContent.replace(/,/g, '');
+    const newStock = prompt("Enter new stock level (liters):", current);
+    const value = Number(newStock);
+    if (newStock && !isNaN(value) && value >= 0) {
+      try {
+        const res = await fetch('/api/update_stock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ total_litres: value })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          document.getElementById("stock-level").textContent = value.toLocaleString();
+          alert("Stock updated.");
+        } else {
+          alert("Error: " + (data.error || "Unable to update stock"));
+        }
+      } catch {
+        alert("Network error.");
       }
     }
+  }
+
+  fetchStock();
   </script>
 </body>
 </html>

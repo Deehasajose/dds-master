@@ -36,15 +36,46 @@ router.get('/deliveries', async (req, res) => {
 
 // Mark a delivery as delivered
 router.put('/deliveries/:id/deliver', async (req, res) => {
+  const client = await pool.connect();
   try {
-    await pool.query(
+    await client.query('BEGIN');
+    // 1. Get litres for this delivery
+    const { rows } = await client.query(
+      'SELECT litres FROM deliveries WHERE id = $1',
+      [req.params.id]
+    );
+    if (!rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Delivery not found' });
+    }
+    const deliveredLitres = Number(rows[0].litres);
+
+    // 2. Get current stock
+    const stockRes = await client.query('SELECT total_litres FROM stock LIMIT 1');
+    const currentStock = Number(stockRes.rows[0].total_litres);
+    if (deliveredLitres > currentStock) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Not enough stock to deliver' });
+    }
+
+    // 3. Update delivery status
+    await client.query(
       `UPDATE deliveries SET status = 'Delivered' WHERE id = $1`,
       [req.params.id]
     );
+    // 4. Deduct from stock
+    await client.query(
+      'UPDATE stock SET total_litres = total_litres - $1',
+      [deliveredLitres]
+    );
+    await client.query('COMMIT');
     res.json({ success: true });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error(err);
     res.status(500).json({ error: 'Update failed' });
+  } finally {
+    client.release();
   }
 });
 
@@ -70,19 +101,24 @@ router.put('/deliveries/:id/status', async (req, res) => {
 // create order (maps to deliveries table)
 router.post('/orders', async (req, res) => {
   try {
-    const { department, liters, priority, date } = req.body;
-    if (!department || !liters || !priority || !date) {
+    const { department, liters: litres, priority, date, requested_by } = req.body;
+    
+    if (!department || !litres || !priority || !date || !requested_by) {
       return res.status(400).json({ error: 'missing_fields' });
     }
+
     const { rows } = await pool.query(
-      'INSERT INTO deliveries (status, department, litres, priority, date) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-      ['pending', department, litres, priority, date]
+      'INSERT INTO deliveries (status, department, litres, priority, date, requested_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+      ['pending', department, litres, priority, date, requested_by]
     );
-    const [id] = rows;
+    if (!rows.length) {
+      return res.status(500).json({ error: 'insert_failed' });
+    }
+    const { id } = rows[0];
     const newRow = await pool.query('SELECT * FROM deliveries WHERE id = $1', [id]);
     res.status(201).json(newRow.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: 'db_error' });
+    res.status(500).json({ error: 'db_error' + err.message });
   }
 });
 
@@ -100,7 +136,33 @@ router.get('/stats', async (req, res) => {
       delivered: delivered.rows[0].cnt
     });
   } catch (err) {
-    res.status(500).json({ error: 'db_error' });
+    res.status(500).json({ error: 'db_error' + err.message });
+  }
+});
+
+// Get current stock level
+router.get('/stock', async (_req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT total_litres FROM stock LIMIT 1');
+    if (!rows.length) return res.status(404).json({ error: 'No stock found' });
+
+    res.json({ total_litres: rows[0].total_litres });
+  } catch (err) {
+    res.status(500).json({ error: 'db_error: ' + err.message });
+  }
+});
+
+// Update stock level
+router.post('/update_stock', async (req, res) => {
+  try {
+    const { total_litres } = req.body;
+    if (typeof total_litres !== 'number' || total_litres < 0) {
+      return res.status(400).json({ error: 'Invalid stock value' });
+    }
+    await pool.query('UPDATE stock SET total_litres = $1', [total_litres]);
+    res.json({ success: true, total_litres });
+  } catch (err) {
+    res.status(500).json({ error: 'db_error: ' + err.message });
   }
 });
 

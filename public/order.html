@@ -49,7 +49,7 @@
     <input type="number" id="liters" min="1" required placeholder="e.g. 50"><br>
 
     <label>Requested By:</label><br>
-    <input type="text" id="requested-by" required placeholder="e.g. ajose"><br>
+    <input type="text" id="requested_by" required placeholder="e.g. ajose"><br>
 
     <label>Notes (optional):</label><br>
     <input type="text" id="notes" placeholder="Optional notes"><br>
@@ -61,11 +61,23 @@
     document.getElementById("order-form").addEventListener("submit", async function(e) {
       e.preventDefault();
 
+      // Fetch current stock
+      const stockRes = await fetch("/api/stock");
+      const stockData = await stockRes.json();
+      const currentStock = Number(stockData.total_litres);
+
+      const requestedLiters = Number(document.getElementById("liters").value);
+      if (requestedLiters > currentStock) {
+        alert("Requested quantity exceeds available stock!");
+        return;
+      }
+
       const data = {
         department: document.getElementById("department").value,
-        liters: document.getElementById("liters").value,
+        liters: requestedLiters,
         priority: document.getElementById("priority").value,
-        date: new Date().toISOString().split('T')[0] // today's date
+        requested_by: document.getElementById("requested_by").value, 
+        date: new Date().toISOString().split('T')[0]
       };
 
       try {
@@ -80,6 +92,7 @@
           document.getElementById("order-form").reset();
         } else {
           const err = await res.json();
+          console.log({err})
           alert("Error: " + (err.error || "Unable to place order"));
         }
       } catch (error) {

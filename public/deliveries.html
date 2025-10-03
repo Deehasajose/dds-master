@@ -60,8 +60,8 @@
             <td>${d.requested_by}</td>
             <td>
               <button class="btn" onclick="markDelivered(${d.id})"
-                ${d.status === 'Delivered' ? 'disabled' : ''}>
-                Mark Delivered
+                ${d.status === 'Delivered' ? 'disabled' : ''} style="cursor: ${d.status === 'Delivered' ? 'not-allowed' : 'pointer'}">
+                ${d.status === 'Delivered' ? '✅ Delivered' : 'Mark Delivered'}
               </button>
             </td>
           `;
@@ -76,7 +76,7 @@
       if (!confirm('Mark this order as delivered?')) return;
       const res = await fetch(`/api/deliveries/${id}/deliver`, { method: 'PUT' });
       if (res.ok) loadDeliveries();
-      else alert('Update failed');
+      else alert('Update failed: ' + (await res.json()).error);
     }
 
     document.addEventListener('DOMContentLoaded', loadDeliveries);
