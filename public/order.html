@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Place Order</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin:0; padding:20px; background:#f3f4f6; color:#333; }
+    nav { margin-bottom:20px; }
+    nav a { margin-right:15px; text-decoration:none; color:#3498db; font-weight:bold; }
+    .btn { background:#3498db; color:white; padding:8px 16px; border:none; border-radius:5px; cursor:pointer; }
+    .btn:hover { background:#2980b9; }
+    form { max-width:400px; background:white; padding:20px; border-radius:8px; box-shadow:0 2px 4px rgba(0,0,0,0.1); }
+    label { font-weight:bold; }
+    input, select { width:100%; padding:8px; margin:5px 0 15px; border:1px solid #ccc; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html">🏠 Home</a>
+    <a href="order.html">📝 Place Order</a>
+    <a href="deliveries.html">🚛 Check Deliveries</a>
+    <a href="stock.html">📊 Stock & Analysis</a>
+    <a href="dashboard.html">📈 Dashboard</a>
+  </nav>
+  <hr>
+
+  <h2>Place New Diesel Order</h2>
+  <form id="order-form">
+    <label for="department">Department:</label><br>
+    <select id="department" required>
+      <option value="">Select Department</option>
+      <option>University ICT</option>
+      <option>Registry</option>
+      <option>Library</option>
+      <option>TETFund Building</option>
+      <option>COED</option>
+      <option>COITED</option>
+    </select><br>
+
+    <label for="priority">Priority:</label><br>
+    <select id="priority" required>
+      <option value="low">Low</option>
+      <option value="medium" selected>Medium</option>
+      <option value="high">High</option>
+    </select><br>
+
+    <label>Quantity (Liters):</label><br>
+    <input type="number" id="liters" min="1" required placeholder="e.g. 50"><br>
+
+    <label>Requested By:</label><br>
+    <input type="text" id="requested-by" required placeholder="e.g. ajose"><br>
+
+    <label>Notes (optional):</label><br>
+    <input type="text" id="notes" placeholder="Optional notes"><br>
+
+    <button class="btn" type="submit">Place Order</button>
+  </form>
+
+  <script>
+    document.getElementById("order-form").addEventListener("submit", async function(e) {
+      e.preventDefault();
+
+      const data = {
+        department: document.getElementById("department").value,
+        liters: document.getElementById("liters").value,
+        priority: document.getElementById("priority").value,
+        date: new Date().toISOString().split('T')[0] // today's date
+      };
+
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data)
+        });
+
+        if (res.ok) {
+          alert("Order placed successfully!");
+          document.getElementById("order-form").reset();
+        } else {
+          const err = await res.json();
+          alert("Error: " + (err.error || "Unable to place order"));
+        }
+      } catch (error) {
+        alert("Network error. Make sure your backend is running.");
+      }
+    });
+  </script>
+</body>
+</html>
